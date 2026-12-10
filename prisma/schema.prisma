@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Neon: run migrations and db push over the direct connection, not the pooler.
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  xp           Int       @default(0)
+  streak       Int       @default(0)
+  lastStudyAt  DateTime?
+  dailyGoal    Int       @default(60)
+  aiProvider   String    @default("auto")
+  aiModel      String?
+  aiApiKey     String?
+  aiBaseUrl    String?
+  achievements String    @default("[]")
+  createdAt    DateTime  @default(now())
+
+  projects   Project[]
+  activities Activity[]
+  attempts   Attempt[]
+  sessions   StudySession[]
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  userId      String
+  title       String
+  subject     String    @default("")
+  goal        String    @default("general")
+  goalDetail  String?
+  examDate    DateTime?
+  intensity   String    @default("balanced")
+  status      String    @default("processing")
+  summary     String    @default("")
+  keyPoints   String    @default("[]")
+  generatedBy String    @default("local")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  materials Material[]
+  chunks    Chunk[]
+  modules   Module[]
+  lessons   Lesson[]
+  cards     Card[]
+  questions Question[]
+  messages  Message[]
+  attempts  Attempt[]
+  sessions  StudySession[]
+
+  @@index([userId])
+}
+
+model Material {
+  id        String   @id @default(cuid())
+  projectId String
+  name      String
+  kind      String
+  size      Int      @default(0)
+  status    String   @default("ready")
+  error     String?
+  chars     Int      @default(0)
+  // Object key in the Neon uploads bucket. Null for links and pasted text.
+  storageKey String?
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  chunks  Chunk[]
+
+  @@index([projectId])
+}
+
+model Chunk {
+  id         String @id @default(cuid())
+  projectId  String
+  materialId String?
+  idx        Int
+  content    String
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  material Material? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+}
+
+model Module {
+  id        String  @id @default(cuid())
+  projectId String
+  title     String
+  summary   String  @default("")
+  idx       Int
+  bigIdea   String  @default("")
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@index([projectId])
+}
+
+model Lesson {
+  id          String    @id @default(cuid())
+  projectId   String
+  moduleId    String
+  title       String
+  idx         Int
+  minutes     Int       @default(5)
+  difficulty  Int       @default(1)
+  steps       String    @default("[]")
+  summary     String    @default("")
+  completedAt DateTime?
+  bookmarked  Boolean   @default(false)
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  module  Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([moduleId])
+}
+
+model Card {
+  id          String    @id @default(cuid())
+  projectId   String
+  lessonId    String?
+  front       String
+  back        String
+  source      String?
+  due         DateTime  @default(now())
+  stability   Float     @default(1)
+  difficulty  Float     @default(5)
+  reps        Int       @default(0)
+  lapses      Int       @default(0)
+  state       String    @default("new")
+  lastReview  DateTime?
+  createdAt   DateTime  @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, due])
+}
+
+model Question {
+  id          String @id @default(cuid())
+  projectId   String
+  lessonId    String?
+  type        String @default("mcq")
+  prompt      String
+  options     String @default("[]")
+  answer      String
+  explanation String @default("")
+  difficulty  Int    @default(1)
+  topic       String @default("")
+  sourceRef   String?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model Attempt {
+  id         String   @id @default(cuid())
+  userId     String
+  projectId  String
+  questionId String?
+  mode       String   @default("practice")
+  correct    Boolean
+  ms         Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  projectId String
+  role      String
+  content   String
+  mode      String   @default("chat")
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String?
+  kind      String
+  xp        Int      @default(0)
+  meta      String   @default("{}")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, kind, createdAt])
+}
+
+model StudySession {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String
+  minutes   Int      @default(0)
+  xp        Int      @default(0)
+  startedAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+}
