@@ -69,6 +69,20 @@ Work goes in order. Finish one phase, check it, then start the next.
 **Done when:** the live site builds, the upload completes, and the tutor answers
 on the live URL. Note the real wait time for a 4 MB PDF.
 
+### Status: live (10 Dec 2026)
+
+- URL: <https://recall-blue-beta.vercel.app>
+- Project: `recall` in team `cdimabusinessent-byte`, deployed with the Vercel CLI.
+- All 9 env vars are set for Production and Preview.
+- `npm run db:push` ran clean: "Applied 1 statements", 13 tables.
+- Test on the live URL: register worked, a 727-byte `.txt` upload built 4 lessons
+  from 10 source sentences, one lesson was finished (+30 XP, badge "First steps"),
+  and the tutor answered from the uploaded text.
+- The AI Gateway on this Neon account still returns 403 (plan has no credits), so
+  the live app runs in local mode: source-quoted answers, no AI explanations.
+- Not done yet: a 4 MB PDF timing test; GitHub auto-deploy on push (`vercel git
+  connect` failed, so each release is a CLI `vercel deploy --prod`).
+
 ---
 
 ## Phase 2 — take money, and make accounts real
