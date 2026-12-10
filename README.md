@@ -7,6 +7,8 @@ It works in two modes:
 - **Local mode** (no key): lessons quote and reorganise your text, cards are gap-fill, and the tutor returns sentences from your material. It tells you it is local; it does not invent facts.
 - **AI mode** (OpenAI, Anthropic, Google Gemini, Ollama or any OpenAI-compatible API): your provider writes lessons, marks extra examples as extra, grades explanations, and answers as the tutor. Your files stay the only source of facts.
 
+The plan for going live, taking payments and hardening the app is in [docs/PLAN.md](docs/PLAN.md).
+
 ## Run it
 
 You need a Neon project. The free plan is enough.
@@ -51,7 +53,7 @@ Open **Settings**, choose a provider, paste a key, then press **Test connection*
 
 You can also put `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GOOGLE_API_KEY` in `.env`. A key saved in Settings overrides `.env`.
 
-Keys are stored in the local SQLite database and are never sent back to the page. Use HTTPS and a strong `SESSION_SECRET` if you put this app on a network.
+Keys are stored in your Postgres database and are never sent back to the page. Use HTTPS and a strong `SESSION_SECRET` if you put this app on a network.
 
 ## Limits in this build
 
