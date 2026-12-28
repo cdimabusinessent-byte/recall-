@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { buildCurriculumForProject, createProjectWithMaterials } from "@/lib/pipeline";
 import { awardXp } from "@/lib/progress";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export type CreateState = { error?: string | null };
 
@@ -15,6 +16,8 @@ const INTENSITIES = ["relaxed", "balanced", "intense"];
 
 export async function createProjectAction(_prev: CreateState, formData: FormData): Promise<CreateState> {
   const user = await requireUser();
+  const rl = await checkRateLimit(`upload:${user.id}`, 20, 60 * 60 * 1000);
+  if (!rl.ok) return { error: "Too many uploads. Try again later." };
 
   const title = String(formData.get("title") ?? "").trim();
   const subject = String(formData.get("subject") ?? "").trim();

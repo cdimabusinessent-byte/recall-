@@ -3,6 +3,7 @@ import { db } from "./db";
 import { chunkText, extractFile, extractUrl } from "./extract";
 import { generateCurriculum } from "./ai/generate";
 import { resolveAi } from "./ai/provider";
+import { embedTexts, toVectorLiteral } from "./ai/embeddings";
 import { putOriginal, safeFileName } from "./storage";
 
 export type IngestInput = {
@@ -138,6 +139,29 @@ export async function createProjectWithMaterials(userId: string, input: IngestIn
       },
     });
     return { projectId: project.id, warnings, textLength: totalText.length };
+  }
+
+  // Best-effort semantic embeddings for retrieval. Runs only when an OpenAI key
+  // is available; otherwise retrieval falls back to keyword matching.
+  try {
+    const unembedded = await db.chunk.findMany({
+      where: { projectId: project.id },
+      select: { id: true, content: true },
+    });
+    if (unembedded.length > 0) {
+      const vectors = await embedTexts(unembedded.map((c) => c.content));
+      if (vectors) {
+        for (let i = 0; i < unembedded.length; i++) {
+          await db.$executeRawUnsafe(
+            `UPDATE "Chunk" SET embedding = $1::vector WHERE id = $2`,
+            toVectorLiteral(vectors[i]),
+            unembedded[i].id,
+          );
+        }
+      }
+    }
+  } catch (error) {
+    console.warn("[pipeline] embedding step failed", error);
   }
 
   return { projectId: project.id, warnings, textLength: totalText.length, text: totalText };

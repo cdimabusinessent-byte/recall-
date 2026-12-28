@@ -1,5 +1,6 @@
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { resolveAi } from "@/lib/ai/provider";
 import {
   TUTOR_MODES,
@@ -17,6 +18,9 @@ const MODE_IDS = TUTOR_MODES.map((m) => m.id) as string[];
 export async function POST(request: Request) {
   const user = await getUser();
   if (!user) return Response.json({ error: "Please log in." }, { status: 401 });
+
+  const rl = await checkRateLimit(`tutor:${user.id}`, 60, 60 * 60 * 1000);
+  if (!rl.ok) return Response.json({ error: "Too many requests. Try again later." }, { status: 429 });
 
   let payload: { projectId?: string; question?: string; mode?: string };
   try {

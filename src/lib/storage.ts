@@ -39,3 +39,15 @@ export async function originalUrl(key: string) {
     return null;
   }
 }
+
+export async function deleteOriginal(key: string) {
+  const files = store();
+  if (!files) return false;
+  try {
+    await files.delete(key);
+    return true;
+  } catch (error) {
+    console.warn("[storage] delete failed", error);
+    return false;
+  }
+}

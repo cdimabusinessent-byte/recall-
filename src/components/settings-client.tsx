@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { AlertCircle, CheckCircle2, FlaskConical, KeyRound, Loader2, Save, ShieldCheck } from "lucide-react";
-import { saveSettingsAction, testAiAction } from "@/app/actions/study";
+import { saveSettingsAction, testAiAction, deleteAccountAction } from "@/app/actions/study";
 
 const PROVIDERS = [
   { id: "auto", label: "Automatic (uses .env keys)", hint: "Recall looks for OPENAI_API_KEY, ANTHROPIC_API_KEY or GOOGLE_API_KEY in .env." },
@@ -41,6 +41,7 @@ export function SettingsClient({
   const [selected, setSelected] = useState(provider || "auto");
   const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
   const [testing, startTest] = useTransition();
+  const [deleting, startDelete] = useTransition();
 
   return (
     <div className="space-y-5">
@@ -174,6 +175,22 @@ export function SettingsClient({
           </div>
         </div>
         <p className="mt-3 text-xs text-muted">Password change is not part of this build yet.</p>
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="text-xs text-muted">Deleting your account removes your projects, lessons, cards and uploaded files.</p>
+          <button
+            type="button"
+            className="btn btn-secondary mt-2 text-danger"
+            disabled={deleting}
+            onClick={() => {
+              if (!confirm("Delete your account and all your study data? This cannot be undone.")) return;
+              startDelete(async () => {
+                await deleteAccountAction();
+              });
+            }}
+          >
+            {deleting ? "Deleting…" : "Delete my account"}
+          </button>
+        </div>
       </section>
 
       <section className="rounded-2xl border border-line bg-surface-2 p-4 text-xs text-muted">

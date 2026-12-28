@@ -10,10 +10,12 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  name         String
-  passwordHash String
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  emailVerified Boolean  @default(false)
+  image         String?
+  passwordHash  String?  @default("")
   xp           Int       @default(0)
   streak       Int       @default(0)
   lastStudyAt  DateTime?
@@ -21,14 +23,64 @@ model User {
   aiProvider   String    @default("auto")
   aiModel      String?
   aiApiKey     String?
+  aiKeyVersion Int       @default(0)
   aiBaseUrl    String?
   achievements String    @default("[]")
   createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   projects   Project[]
   activities Activity[]
   attempts   Attempt[]
   sessions   StudySession[]
+  authSessions Session[]
+  accounts     Account[]
+  subscription Subscription?
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
 }
 
 model Project {
@@ -86,6 +138,8 @@ model Chunk {
   materialId String?
   idx        Int
   content    String
+  // Vector embedding for semantic retrieval (pgvector). Null until backfilled.
+  embedding  Unsupported("vector(1536)")?
 
   project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   material Material? @relation(fields: [materialId], references: [id], onDelete: SetNull)
@@ -208,6 +262,29 @@ model Activity {
 
   @@index([userId, createdAt])
   @@index([userId, kind, createdAt])
+}
+
+model Subscription {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  plan                 String    @default("free")
+  status               String    @default("active")
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([stripeCustomerId])
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
 }
 
 model StudySession {

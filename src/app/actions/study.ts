@@ -7,6 +7,11 @@ import { schedule, type ReviewRating } from "@/lib/srs";
 import { awardXp, type Achievement } from "@/lib/progress";
 import { resolveAi } from "@/lib/ai/provider";
 import { evaluateExplanation, type Evaluation } from "@/lib/ai/generate";
+import { encryptSecret } from "@/lib/crypto";
+import { deleteOriginal } from "@/lib/storage";
+import { destroySession } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export type ActionResult = {
   ok: boolean;
@@ -213,6 +218,11 @@ export async function saveSettingsAction(_prev: { ok?: boolean; message?: string
   if (name.length < 2) return { ok: false, message: "Name is too short." };
 
   const clearAi = provider === "auto";
+  let storedKey: string | null = null;
+  if (!clearAi) {
+    if (apiKey) storedKey = encryptSecret(apiKey);
+    else storedKey = user.aiApiKey ?? null;
+  }
   await db.user.update({
     where: { id: user.id },
     data: {
@@ -220,7 +230,8 @@ export async function saveSettingsAction(_prev: { ok?: boolean; message?: string
       dailyGoal: Math.min(240, Math.max(10, Math.round(dailyGoal) || 60)),
       aiProvider: provider,
       aiModel: clearAi ? null : model || null,
-      aiApiKey: clearAi ? null : apiKey || user.aiApiKey || null,
+      aiApiKey: storedKey,
+      aiKeyVersion: clearAi ? 0 : apiKey ? 1 : (user.aiKeyVersion ?? 0),
       aiBaseUrl: clearAi ? null : baseUrl || null,
     },
   });
@@ -281,4 +292,22 @@ export async function testAiAction() {
   } catch (error) {
     return { ok: false, message: `Could not reach the provider. ${error instanceof Error ? error.message : ""}` };
   }
+}
+
+export async function deleteAccountAction() {
+  const user = await requireUser();
+
+  const rl = await checkRateLimit(`delete-account:${user.id}`, 3, 60 * 60 * 1000);
+  if (!rl.ok) return { ok: false, message: "Too many attempts. Try again later." };
+
+  // Collect stored file keys before the cascade delete removes the rows.
+  const materials = await db.material.findMany({
+    where: { project: { userId: user.id } },
+    select: { storageKey: true },
+  });
+  await Promise.all(materials.map((m) => (m.storageKey ? deleteOriginal(m.storageKey) : Promise.resolve(false))));
+
+  await db.user.delete({ where: { id: user.id } });
+  await destroySession();
+  redirect("/");
 }

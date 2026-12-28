@@ -1,16 +1,51 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
-import { loginAction, registerAction, type AuthState } from "@/app/actions/auth";
+import { authClient } from "@/lib/auth-client";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const action = mode === "login" ? loginAction : registerAction;
-  const [state, formAction, pending] = useActionState<AuthState, FormData>(action, {});
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    const form = event.currentTarget;
+    const email = String(new FormData(form).get("email") ?? "").trim();
+    const password = String(new FormData(form).get("password") ?? "");
+    const name = String(new FormData(form).get("name") ?? "").trim();
+
+    try {
+      if (mode === "register") {
+        const res = await authClient.signUp.email({ email, password, name });
+        if (res.error) {
+          setError(res.error.message || "Sign up failed.");
+          setPending(false);
+          return;
+        }
+      } else {
+        const res = await authClient.signIn.email({ email, password });
+        if (res.error) {
+          setError(res.error.message || "Email or password is wrong.");
+          setPending(false);
+          return;
+        }
+      }
+      router.push("/home");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setPending(false);
+    }
+  }
 
   return (
-    <form action={formAction} className="space-y-4">
+    <form onSubmit={onSubmit} className="space-y-4">
       {mode === "register" ? (
         <div>
           <label className="label" htmlFor="name">
@@ -51,10 +86,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         />
       </div>
 
-      {state?.error ? (
+      {error ? (
         <p className="flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">
           <AlertCircle size={16} className="mt-0.5 shrink-0" />
-          {state.error}
+          {error}
         </p>
       ) : null}
 

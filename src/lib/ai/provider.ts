@@ -1,4 +1,5 @@
 import "server-only";
+import { decryptSecret } from "@/lib/crypto";
 
 export type AiProvider = "openai" | "anthropic" | "google" | "ollama" | "custom" | "neon";
 
@@ -35,11 +36,12 @@ export function resolveAi(user?: AiUser | null): AiConfig | null {
       if (!token || !base) return null;
       return { provider, model: user.aiModel || DEFAULTS.neon, apiKey: token, baseUrl: base };
     }
-    if (provider !== "ollama" && !user.aiApiKey) return null;
+    const decryptedKey = decryptSecret(user.aiApiKey);
+    if (provider !== "ollama" && !decryptedKey) return null;
     return {
       provider,
       model: user.aiModel || DEFAULTS[provider],
-      apiKey: user.aiApiKey || "",
+      apiKey: decryptedKey || "",
       baseUrl: user.aiBaseUrl || undefined,
     };
   }
