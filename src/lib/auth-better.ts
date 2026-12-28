@@ -16,6 +16,7 @@ export const auth = betterAuth({
   },
   secret: process.env.BETTER_AUTH_SECRET || process.env.SESSION_SECRET,
   baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL,
+  rateLimit: { enabled: false },
   trustedOrigins: [
     process.env.BETTER_AUTH_URL,
     process.env.NEXT_PUBLIC_APP_URL,
